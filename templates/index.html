@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spreadsheet Scraper & SQL Console</title>
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+    <!-- Background Elements for Glassmorphism -->
+    <div class="bg-glow bg-glow-1"></div>
+    <div class="bg-glow bg-glow-2"></div>
+    
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <i class="fa-solid fa-database logo-icon"></i>
+                <div class="brand-text">
+                    <h1>ScrapeSQL</h1>
+                    <span>Excel Consolidation</span>
+                </div>
+            </div>
+            
+            <nav class="sidebar-nav">
+                <button class="nav-btn active" data-tab="dashboard">
+                    <i class="fa-solid fa-gauge"></i> Painel de Controle
+                </button>
+                <button class="nav-btn" data-tab="viewer" id="btn-tab-viewer">
+                    <i class="fa-solid fa-table"></i> Visualizar Dados
+                </button>
+                <button class="nav-btn" data-tab="sql">
+                    <i class="fa-solid fa-terminal"></i> Console SQL
+                </button>
+                <button class="nav-btn" data-tab="export">
+                    <i class="fa-solid fa-chart-pie"></i> Integração de Dados
+                </button>
+            </nav>
+            
+            <div class="sidebar-footer">
+                <p>Status do Servidor: <span class="status-indicator online"></span> Online</p>
+                <small>v1.0.0 &bull; Local Server</small>
+            </div>
+        </aside>
+        
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Header -->
+            <header class="content-header">
+                <div class="header-title">
+                    <h2 id="tab-title">Painel de Controle</h2>
+                    <p id="tab-subtitle">Monitore pastas, raspe planilhas e gerencie sua base consolidada</p>
+                </div>
+                <div class="header-actions">
+                    <span class="path-badge" title="Pasta padrão de processamento">
+                        <i class="fa-regular fa-folder-open"></i> <span id="current-dir-badge">Carregando...</span>
+                    </span>
+                </div>
+            </header>
+            
+            <!-- Tabs Containers -->
+            <div class="tab-wrapper">
+                
+                <!-- Tab 1: Dashboard -->
+                <section class="tab-content active" id="tab-dashboard">
+                    <div class="grid-layout">
+                        <!-- Left Panel: Configuration -->
+                        <div class="card card-hero glass-panel">
+                            <h3><i class="fa-solid fa-sliders"></i> Configuração da Pasta</h3>
+                            <p class="card-desc">Informe a pasta local ou compartilhada que contém os arquivos Excel a processar.</p>
+                            
+                            <div class="input-group">
+                                <label for="directory-input">Caminho do Diretório:</label>
+                                <div class="input-with-action">
+                                    <input type="text" id="directory-input" placeholder="Carregando diretório padrão..." />
+                                    <button class="btn btn-primary" id="btn-scan"><i class="fa-solid fa-magnifying-glass"></i> Escanear</button>
+                                </div>
+                            </div>
+                            
+                            <div class="consolidation-actions-bar">
+                                <button class="btn btn-success btn-lg btn-block" id="btn-consolidate">
+                                    <i class="fa-solid fa-play"></i> INICIAR CONSOLIDAÇÃO
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <!-- Right Panel: Quick Stats -->
+                        <div class="card glass-panel" id="stats-panel">
+                            <h3><i class="fa-solid fa-chart-simple"></i> Status da Base Consolidada</h3>
+                            <div class="stats-grid">
+                                <div class="stat-box">
+                                    <span class="stat-label">Arquivos Encontrados</span>
+                                    <span class="stat-value" id="stat-files-count">0</span>
+                                </div>
+                                <div class="stat-box">
+                                    <span class="stat-label">Base SQLite Criada</span>
+                                    <span class="stat-value status-badge" id="stat-db-status"><i class="fa-solid fa-circle-xmark text-danger"></i> Não</span>
+                                </div>
+                                <div class="stat-box">
+                                    <span class="stat-label">Excel Consolidado</span>
+                                    <span class="stat-value status-badge" id="stat-excel-status"><i class="fa-solid fa-circle-xmark text-danger"></i> Não</span>
+                                </div>
+                            </div>
+                            
+                            <div class="download-section hidden" id="download-group">
+                                <h4>Arquivos Gerados para Exportação:</h4>
+                                <div class="download-buttons">
+                                    <a href="/api/download/records_consolidated.xlsx" class="btn btn-outline btn-download" id="download-excel">
+                                        <i class="fa-regular fa-file-excel text-success"></i> Planilha Excel (.xlsx)
+                                    </a>
+                                    <a href="/api/download/records.db" class="btn btn-outline btn-download" id="download-db">
+                                        <i class="fa-solid fa-database text-info"></i> Banco de Dados SQLite (.db)
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Log / Output Panel -->
+                        <div class="card card-wide glass-panel">
+                            <div class="card-header-flex">
+                                <h3><i class="fa-solid fa-rectangle-list"></i> Logs e Detalhes do Processamento</h3>
+                                <button class="btn btn-xs btn-outline-danger" id="clear-logs">Limpar</button>
+                            </div>
+                            <div class="log-console" id="log-console">
+                                <div class="log-line system">[Sistema] Pronto para processamento. Clique em "Escanear" ou "Iniciar Consolidação".</div>
+                            </div>
+                        </div>
+                        
+                        <!-- Detected Files Grid -->
+                        <div class="card card-wide glass-panel">
+                            <h3><i class="fa-solid fa-folder-tree"></i> Arquivos Excel Detectados para Scraping</h3>
+                            <div class="table-responsive">
+                                <table class="table" id="files-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Nome do Arquivo</th>
+                                            <th>Total de Abas</th>
+                                            <th>Abas Qualificadas</th>
+                                            <th>Abas Ignoradas (Modelos/Dashboards)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="files-table-body">
+                                        <tr>
+                                            <td colspan="4" class="text-center">Nenhum diretório escaneado ainda.</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                
+                <!-- Tab 2: Data Viewer -->
+                <section class="tab-content" id="tab-viewer">
+                    <div class="card glass-panel card-wide">
+                        <div class="card-header-flex">
+                            <h3><i class="fa-solid fa-eye"></i> Visualizador de Registros</h3>
+                            <div class="viewer-actions">
+                                <input type="text" id="viewer-search" placeholder="Filtrar registros..." />
+                                <span class="viewer-count" id="viewer-count">Total: 0 registros</span>
+                            </div>
+                        </div>
+                        
+                        <div class="table-responsive main-data-table-wrapper">
+                            <table class="table table-hover" id="main-data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Responsável</th>
+                                        <th>Supervisor</th>
+                                        <th>Ciclo</th>
+                                        <th>ID do Registro</th>
+                                        <th>Descrição</th>
+                                        <th class="text-center">Nota</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="main-data-table-body">
+                                    <tr>
+                                        <td colspan="6" class="text-center">Nenhum dado consolidado disponível. Acesse o Painel e processe os arquivos.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+                
+                <!-- Tab 3: SQL Console -->
+                <section class="tab-content" id="tab-sql">
+                    <div class="sql-layout">
+                        <!-- SQL Editor -->
+                        <div class="card glass-panel">
+                            <div class="card-header-flex">
+                                <h3><i class="fa-solid fa-code"></i> Editor SQL</h3>
+                                <div class="snippets-dropdown">
+                                    <select id="sql-snippets">
+                                        <option value="">-- Carregar Query Pronta --</option>
+                                        <option value="SELECT * FROM records LIMIT 50;">1. Listar primeiros 50 registros</option>
+                                        <option value="SELECT &quot;Entity&quot;, COUNT(*) AS total_records FROM records GROUP BY &quot;Entity&quot;;">2. Contagem por entidade</option>
+                                        <option value="SELECT &quot;Entity&quot;, &quot;Cycle&quot;, AVG(&quot;Score&quot;) AS average_score FROM records GROUP BY &quot;Entity&quot;, &quot;Cycle&quot; ORDER BY average_score DESC;">3. Média por entidade e ciclo</option>
+                                        <option value="SELECT &quot;Question ID&quot;, &quot;Question&quot;, AVG(&quot;Score&quot;) AS average_score FROM records GROUP BY &quot;Question ID&quot;, &quot;Question&quot; ORDER BY average_score ASC;">4. Menores médias por registro</option>
+                                        <option value="SELECT &quot;Reviewer&quot;, COUNT(DISTINCT &quot;Entity&quot;) AS total_entities FROM records GROUP BY &quot;Reviewer&quot;;">5. Quantidade por revisor</option>
+                                    </select>
+                                </div>
+                            </div>
+                            
+                            <div class="editor-container">
+                                <textarea id="sql-query-editor" spellcheck="false">SELECT * FROM records LIMIT 50;</textarea>
+                            </div>
+                            
+                            <div class="editor-actions">
+                                <span class="table-info-label"><i class="fa-solid fa-circle-info"></i> Tabela: <strong class="text-accent">records</strong> | View: <strong class="text-accent">records_summary</strong></span>
+                                <button class="btn btn-primary" id="btn-run-query"><i class="fa-solid fa-play"></i> Executar Query (F5)</button>
+                            </div>
+                        </div>
+                        
+                        <!-- SQL Results -->
+                        <div class="card glass-panel card-wide">
+                            <div class="card-header-flex">
+                                <h3><i class="fa-solid fa-list-check"></i> Resultado da Consulta</h3>
+                                <div class="result-stats">
+                                    <span id="query-execution-time"></span>
+                                    <span class="badge" id="query-row-count">0 linhas</span>
+                                </div>
+                            </div>
+                            
+                            <div class="table-responsive sql-results-wrapper">
+                                <table class="table table-striped" id="sql-results-table">
+                                    <thead id="sql-results-thead">
+                                        <tr>
+                                            <th>Execute uma consulta SQL para ver os resultados.</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="sql-results-tbody">
+                                        <tr>
+                                            <td class="text-center text-muted">Use o painel acima para escrever queries SQL padrão SQLite.</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                
+                <!-- Tab 4: Data export -->
+                <section class="tab-content" id="tab-export">
+                    <div class="grid-layout">
+                        <!-- Panel: How to Integrate -->
+                        <div class="card card-wide glass-panel">
+                            <h3><i class="fa-solid fa-chart-pie"></i> Exportando os Dados</h3>
+                            <p class="lead">Use os arquivos gerados em sua ferramenta de análise preferida.</p>
+                            
+                            <div class="export-methods">
+                                <!-- Method 1: Excel -->
+                                <div class="method-card">
+                                    <div class="method-header">
+                                        <i class="fa-regular fa-file-excel icon-large text-success"></i>
+                                        <h4>Método 1: Usando Planilha Excel Consolidada</h4>
+                                    </div>
+                                    <p>Esta é a forma mais simples e recomendada caso você queira compartilhar o relatório sem configurações de driver locais.</p>
+                                    <ol>
+                                        <li>Na ferramenta de análise escolhida, selecione a opção de importar um workbook Excel.</li>
+                                        <li>Selecione o arquivo gerado: <code id="export-excel-path">records_consolidated.xlsx</code></li>
+                                        <li>Na tela do Navegador, marque a aba <strong>Records</strong>.</li>
+                                        <li>Clique em <strong>Transformar Dados</strong> para validar os formatos de número e data no Power Query.</li>
+                                        <li>Clique em <strong>Fechar e Aplicar</strong>. Pronto!</li>
+                                    </ol>
+                                </div>
+                                
+                                <!-- Method 2: SQLite -->
+                                <div class="method-card">
+                                    <div class="method-header">
+                                        <i class="fa-solid fa-database icon-large text-info"></i>
+                                        <h4>Método 2: Conexão Direta SQLite (Queries nativas)</h4>
+                                    </div>
+                                    <p>Ideal se você preferir rodar queries SQL de extração ou carregar visualizações customizadas direto da fonte de dados.</p>
+                                    <ol>
+                                        <li>Use um cliente SQLite ou um driver compatível com sua ferramenta.</li>
+                                        <li>Configure uma conexão para o banco gerado com a seguinte string:
+                                            <div class="code-box">
+                                                <code id="export-conn-string">driver={SQLite3 ODBC Driver};database=records.db</code>
+                                                <button class="btn-copy-code" data-target="export-conn-string" title="Copiar"><i class="fa-regular fa-copy"></i></button>
+                                            </div>
+                                        </li>
+                                        <li>Selecione a tabela <code>records</code> ou a view <code>records_summary</code>.</li>
+                                        <li>Clique em carregar!</li>
+                                    </ol>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Panel: Query Recommendation -->
+                        <div class="card card-wide glass-panel">
+                            <h3><i class="fa-solid fa-wand-magic-sparkles"></i> Dica de Modelagem</h3>
+                            <p>Carregue a tabela <code>records</code> em sua ferramenta de análise e crie visualizações a partir dos campos genéricos:</p>
+                            <ul>
+                                <li><strong>Matriz de desempenho:</strong> Use <i>Entity</i> nas linhas, <i>Cycle</i> nas colunas e a média de <i>Score</i> nos valores.</li>
+                                <li><strong>Gráfico de evolução:</strong> Use <i>Cycle</i> no eixo X, a média de <i>Score</i> no eixo Y e <i>Entity</i> na legenda.</li>
+                                <li><strong>Rank de variações:</strong> Coloque <i>Question</i> no eixo Y e a média de <i>Score</i> no eixo X para destacar os registros com menor desempenho.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </section>
+                
+            </div>
+        </main>
+    </div>
+
+    <!-- Custom JS -->
+    <script src="/static/app.js"></script>
+</body>
+</html>

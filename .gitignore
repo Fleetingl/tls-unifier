@@ -1,0 +1,35 @@
+﻿# Virtual Environments & Python Cache
+__pycache__/
+*.py[cod]
+*$py.class
+env/
+.venv/
+venv/
+
+# Temporary and Lock Files
+~$*.xlsx
+~$*.pptx
+_cert_temp.pptx
+temp_Level_build.xlsx
+temp_Level.xlsx
+*.tmp
+*.bak
+
+# Local data and generated outputs
+data/
+*.xlsx
+*.xls
+*.pptx
+*.ppt
+*.db
+*.sqlite
+*.sqlite3
+*_consolidated.*
+*_generated.*
+report_*.md
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
